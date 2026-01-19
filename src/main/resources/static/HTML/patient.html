@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cổng Bệnh Nhân - SecureDocs</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+  <style>
+    body { background-color: #f0f2f5; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    .dashboard-container { max-width: 1200px; margin: 30px auto; padding: 0 15px; }
+    .card { border: none; box-shadow: 0 4px 12px rgba(0,0,0,0.05); border-radius: 12px; margin-bottom: 20px; }
+    .card-header { background: white; border-bottom: 2px solid #f0f2f5; font-weight: 700; color: #0d6efd; padding: 15px 20px; }
+    .info-label { font-weight: 600; color: #6c757d; font-size: 0.9rem; }
+    .info-value { font-weight: 500; color: #212529; font-size: 1rem; }
+    .navbar { background: white !important; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+    .status-badge { font-size: 0.8rem; padding: 5px 10px; border-radius: 20px; background-color: #e9ecef; color: #495057; }
+
+    /* Hiệu ứng focus cho ô nhập liệu */
+    .form-control:focus { box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15); border-color: #86b7fe; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-light fixed-top">
+  <div class="container">
+    <a class="navbar-brand fw-bold text-primary" href="#"><i class="fas fa-shield-virus"></i> SecureDocs</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+      <ul class="navbar-nav ms-auto align-items-center">
+        <li class="nav-item me-3">
+          <span class="text-muted small">Xin chào,</span>
+          <span class="fw-bold text-dark" id="header-username">...</span>
+        </li>
+        <li class="nav-item">
+          <button class="btn btn-outline-primary btn-sm me-2" data-bs-toggle="modal" data-bs-target="#changePassModal">
+            <i class="fas fa-key"></i> Đổi mật khẩu
+          </button>
+        </li>
+        <li class="nav-item">
+          <button onclick="logout()" class="btn btn-danger btn-sm">
+            <i class="fas fa-sign-out-alt"></i> Thoát
+          </button>
+        </li>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<div class="container dashboard-container" style="margin-top: 90px;">
+
+  <div id="loading-alert" class="alert alert-info text-center shadow-sm">
+    <i class="fas fa-spinner fa-spin me-2"></i> Đang kết nối đến máy chủ bảo mật...
+  </div>
+
+  <div class="row hidden" id="main-content" style="display: none;">
+
+    <div class="col-lg-4">
+      <div class="card">
+        <div class="card-header"><i class="fas fa-user-circle me-2"></i> Hồ Sơ Định Danh</div>
+        <div class="card-body text-center pt-4">
+          <img src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png" class="rounded-circle mb-3 shadow-sm" width="90">
+          <h5 id="profile-fullName" class="fw-bold mb-1">...</h5>
+          <div class="mb-3"><span class="status-badge"><i class="fas fa-check-circle text-success"></i> Tài khoản đã xác thực</span></div>
+
+          <div class="text-start bg-light p-3 rounded">
+            <div class="mb-2">
+              <span class="info-label">Mã số Bệnh nhân:</span><br>
+              <span class="info-value text-primary font-monospace" id="profile-code">...</span>
+            </div>
+            <div>
+              <span class="info-label">CCCD / CMND (Đã giải mã):</span><br>
+              <span class="info-value text-success font-monospace" id="profile-cccd">...</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span><i class="fas fa-file-medical me-2"></i> Tiền Sử Bệnh Lý</span>
+          <i class="fas fa-pen text-muted small" title="Bạn có thể chỉnh sửa"></i>
+        </div>
+        <div class="card-body">
+          <div class="alert alert-warning py-2 small">
+            <i class="fas fa-info-circle"></i> Vui lòng ghi rõ các bệnh mãn tính, dị ứng thuốc để bác sĩ nắm thông tin.
+          </div>
+          <label class="info-label mb-1">Nội dung tiền sử:</label>
+          <textarea id="profile-history" class="form-control mb-3" rows="5" placeholder="Ví dụ: - Dị ứng thuốc Penicillin&#10;- Tiền sử huyết áp cao&#10;- Đã phẫu thuật ruột thừa năm 2020..."></textarea>
+
+          <button onclick="updateHistory()" class="btn btn-primary w-100 fw-bold">
+            <i class="fas fa-save me-2"></i> Lưu Cập Nhật
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-8">
+      <div class="card h-100">
+        <div class="card-header bg-white">
+          <div class="d-flex align-items-center text-primary">
+            <i class="fas fa-history me-2 fa-lg"></i> <span class="h6 mb-0">Nhật Ký Khám Chữa Bệnh</span>
+          </div>
+        </div>
+        <div class="card-body bg-light p-3" id="records-list" style="max-height: 700px; overflow-y: auto;">
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="changePassModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="fas fa-key text-warning me-2"></i> Đổi Mật Khẩu</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">Mật khẩu hiện tại</label>
+          <input type="password" id="oldPass" class="form-control">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Mật khẩu mới</label>
+          <input type="password" id="newPass" class="form-control">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Xác nhận mật khẩu mới</label>
+          <input type="password" id="confirmPass" class="form-control">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+        <button type="button" onclick="handleChangePassword()" class="btn btn-primary">Xác nhận đổi</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+  const API_BASE = "http://localhost:8080/patient-portal";
+
+  // Check Login
+  const currentUsername = localStorage.getItem("username");
+  const currentRole = localStorage.getItem("role");
+
+  if (!currentUsername || currentRole !== "PATIENT") {
+      window.location.href = "login.html";
+  } else {
+      document.getElementById('header-username').innerText = currentUsername;
+      loadFullProfile();
+  }
+
+  // --- 1. TẢI HỒ SƠ ---
+  async function loadFullProfile() {
+      try {
+          const res = await fetch(API_BASE + "/my-profile?username=" + currentUsername);
+          const data = await res.json();
+
+          document.getElementById('loading-alert').style.display = 'none';
+          document.getElementById('main-content').style.display = 'flex';
+
+          document.getElementById('profile-fullName').innerText = data.fullName;
+          document.getElementById('profile-code').innerText = data.patientCode;
+          document.getElementById('profile-cccd').innerText = data.cccd || "Chưa cập nhật";
+          document.getElementById('profile-history').value = data.medicalHistory || "";
+
+          const listDiv = document.getElementById('records-list');
+          listDiv.innerHTML = "";
+
+          if (!data.records || data.records.length === 0) {
+              listDiv.innerHTML = `
+                  <div class="text-center py-5 text-muted">
+                      <img src="https://cdn-icons-png.flaticon.com/512/7486/7486744.png" width="80" class="mb-3 opacity-50">
+                      <p>Hồ sơ khám bệnh trống.</p>
+                  </div>`;
+          } else {
+              data.records.forEach(r => {
+                  const html = `
+                      <div class="card mb-3 border-0 shadow-sm">
+                          <div class="card-body">
+                              <div class="d-flex justify-content-between align-items-center mb-2">
+                                  <span class="badge bg-primary"><i class="fas fa-clinic-medical"></i> Phiếu Khám</span>
+                                  <small class="text-secondary fw-bold">${formatDate(r.date)}</small>
+                              </div>
+                              <div class="p-3 bg-light rounded" style="border-left: 4px solid #0d6efd;">
+                                  <p class="mb-0" style="white-space: pre-line; color: #333;">${r.content}</p>
+                              </div>
+                          </div>
+                      </div>
+                  `;
+                  listDiv.innerHTML += html;
+              });
+          }
+
+      } catch (e) {
+          alert("Lỗi tải dữ liệu: " + e.message);
+      }
+  }
+
+  // --- 2. CẬP NHẬT TIỀN SỬ BỆNH ---
+  async function updateHistory() {
+      const history = document.getElementById('profile-history').value;
+      const fullName = document.getElementById('profile-fullName').innerText;
+
+      const btn = document.querySelector('button[onclick="updateHistory()"]');
+      const originalText = btn.innerHTML;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang lưu...';
+      btn.disabled = true;
+
+      const payload = {
+          patientCode: currentUsername,
+          medicalHistory: history,
+          fullName: fullName,
+          cccd: "KEEP_OLD"
+      };
+
+      try {
+          const res = await fetch(API_BASE + "/update-history", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+          });
+          if (res.ok) alert("✅ Đã lưu tiền sử bệnh lý vào hồ sơ bảo mật!");
+          else alert("❌ Lỗi cập nhật!");
+      } catch (e) {
+          alert("Lỗi kết nối!");
+      } finally {
+          btn.innerHTML = originalText;
+          btn.disabled = false;
+      }
+  }
+
+  // --- 3. ĐỔI MẬT KHẨU ---
+  async function handleChangePassword() {
+      const oldPass = document.getElementById('oldPass').value;
+      const newPass = document.getElementById('newPass').value;
+      const confirmPass = document.getElementById('confirmPass').value;
+
+      if(!oldPass || !newPass) {
+          alert("Vui lòng nhập đầy đủ thông tin!");
+          return;
+      }
+
+      if(newPass !== confirmPass) {
+          alert("Mật khẩu mới không khớp nhau!");
+          return;
+      }
+
+      try {
+          const res = await fetch(API_BASE + "/change-password", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                  username: currentUsername,
+                  oldPass: oldPass,
+                  newPass: newPass
+              })
+          });
+
+          if(res.ok) {
+              alert("✅ Đổi mật khẩu thành công! Vui lòng đăng nhập lại.");
+              logout();
+          } else {
+              const text = await res.text();
+              alert("❌ Lỗi: " + text);
+          }
+      } catch(e) {
+          alert("Lỗi kết nối Server!");
+      }
+  }
+
+  function logout() {
+      localStorage.clear();
+      window.location.href = "index.html";
+  }
+
+  function formatDate(dateString) {
+      if(!dateString) return "";
+      return new Date(dateString).toLocaleString('vi-VN', {
+          weekday: 'short', year: 'numeric', month: 'numeric', day: 'numeric',
+          hour: '2-digit', minute: '2-digit'
+      });
+  }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cổng thông tin Bác sĩ - SecureDocs</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 20px; background-color: #f4f6f9; }
+    .container { max-width: 1000px; margin: 0 auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+    h1 { color: #0d6efd; text-align: center; margin-bottom: 30px; }
+
+    .section { margin-bottom: 30px; border: 1px solid #e9ecef; padding: 20px; border-radius: 8px; background: #fff; }
+    .hidden { display: none !important; } /* Class để ẩn hiện */
+
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+    th, td { border: 1px solid #dee2e6; padding: 12px; text-align: left; }
+    th { background-color: #f8f9fa; color: #495057; }
+
+    .btn { cursor: pointer; padding: 8px 15px; margin-right: 5px; border-radius: 4px; border: none; font-weight: 500; transition: 0.2s; }
+    .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+    .btn-green { background-color: #198754; color: white; }
+    .btn-blue { background-color: #0d6efd; color: white; }
+    .btn-red { background-color: #dc3545; color: white; }
+    .btn-warning { background-color: #ffc107; color: #000; }
+
+    .form-group { margin-bottom: 15px; }
+    label { display: block; margin-bottom: 8px; font-weight: bold; color: #333; }
+    input, textarea { width: 100%; padding: 10px; border: 1px solid #ced4da; border-radius: 4px; }
+    input:focus, textarea:focus { outline: none; border-color: #86b7fe; box-shadow: 0 0 0 0.25rem rgba(13,110,253,.25); }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>👨‍⚕️ Bác sĩ - Quản lý hồ sơ bệnh án</h1>
+
+  <div style="text-align: right; margin-bottom: 20px;">
+    <button onclick="syncData()" class="btn btn-blue" id="btn-sync">
+      <i class="fas fa-sync"></i> Đồng bộ Dữ liệu
+    </button>
+  </div>
+
+  <div class="section" id="search-section">
+    <h3 class="text-primary"><i class="fas fa-search"></i> Danh sách bệnh nhân</h3>
+    <div style="display: flex; gap: 10px;">
+      <input type="text" id="keyword" placeholder="Nhập tên, mã BN hoặc CCCD (Để trống sẽ hiện tất cả)...">
+      <button onclick="searchPatient()" class="btn btn-green">Tìm kiếm</button>
+    </div>
+
+    <div id="search-results">
+      <table class="mt-3">
+        <thead>
+        <tr>
+          <th>Mã BN</th>
+          <th>Họ và Tên</th>
+          <th>CCCD</th>
+          <th style="width: 150px; text-align: center;">Thao tác</th>
+        </tr>
+        </thead>
+        <tbody id="patient-list-body">
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="section hidden" id="detail-section">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+      <h3 style="margin: 0; color: #0d6efd;">
+        <i class="fas fa-folder-open"></i> Hồ sơ: <span id="current-patient-name"></span>
+      </h3>
+      <button onclick="closeDetail()" class="btn btn-red">
+        <i class="fas fa-arrow-left"></i> Đóng & Quay lại
+      </button>
+    </div>
+    <div class="alert alert-info">
+      <strong>Mã bệnh nhân:</strong> <span id="current-patient-code" style="font-family: monospace; font-weight: bold;"></span>
+    </div>
+
+    <div style="background-color: #f8f9fa; padding: 20px; border-radius: 8px; border: 1px solid #e9ecef; margin-top: 20px;">
+      <h4 id="form-title" style="margin-top: 0;">➕ Thêm Bệnh án mới</h4>
+      <input type="hidden" id="recordId">
+
+      <div class="form-group">
+        <label>Chẩn đoán:</label>
+        <input type="text" id="diagnosis" placeholder="Ví dụ: Viêm họng cấp...">
+      </div>
+
+      <div class="form-group">
+        <label>Phác đồ điều trị:</label>
+        <textarea id="treatment" rows="3" placeholder="Ví dụ: Uống thuốc kháng sinh..."></textarea>
+      </div>
+
+      <div style="text-align: right;">
+        <button onclick="resetForm()" class="btn btn-red hidden" id="btn-cancel-edit">Hủy</button>
+        <button onclick="saveRecord()" class="btn btn-green" id="btn-save">Lưu hồ sơ</button>
+      </div>
+    </div>
+
+    <hr style="margin: 30px 0;">
+
+    <h4>📜 Lịch sử khám bệnh</h4>
+    <table>
+      <thead>
+      <tr>
+        <th style="width: 180px;">Ngày khám</th>
+        <th>Chẩn đoán</th>
+        <th>Phác đồ điều trị</th>
+        <th style="width: 120px; text-align: center;">Hành động</th>
+      </tr>
+      </thead>
+      <tbody id="history-list-body">
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  const API_BASE = "http://localhost:8080/doctor";
+
+  // 1. CHẠY KHI VÀO TRANG
+  document.addEventListener("DOMContentLoaded", function() {
+      searchPatient(); // Tải danh sách ngay lập tức
+  });
+
+  // 2. TÌM KIẾM & HIỂN THỊ LIST
+  async function searchPatient() {
+      const keyword = document.getElementById('keyword').value.trim();
+      try {
+          const res = await fetch(`${API_BASE}/search?keyword=${keyword}`);
+          if (res.ok) {
+              const patients = await res.json();
+              renderPatientList(patients);
+          }
+      } catch (e) { console.error(e); }
+  }
+
+  function renderPatientList(patients) {
+      const tbody = document.getElementById('patient-list-body');
+      tbody.innerHTML = "";
+      if (patients.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="4" class="text-center text-muted">Không có dữ liệu. Hãy bấm "Đồng bộ".</td></tr>`;
+          return;
+      }
+      patients.forEach(p => {
+          const html = `
+              <tr>
+                  <td class="fw-bold text-primary">${p.patientCode}</td>
+                  <td>${p.fullName}</td>
+                  <td>${p.cccd ? p.cccd : '<span class="text-muted">Chưa cập nhật</span>'}</td>
+                  <td class="text-center">
+                      <button onclick="viewHistory('${p.patientCode}', '${p.fullName}')" class="btn btn-blue btn-sm">
+                          Xem Hồ Sơ
+                      </button>
+                  </td>
+              </tr>
+          `;
+          tbody.innerHTML += html;
+      });
+  }
+
+  // 3. XEM CHI TIẾT (Logic ẨN LIST - HIỆN CHI TIẾT)
+  async function viewHistory(code, name) {
+      // Ẩn danh sách tìm kiếm
+      document.getElementById('search-section').classList.add('hidden');
+      // Hiện chi tiết
+      document.getElementById('detail-section').classList.remove('hidden');
+
+      document.getElementById('current-patient-name').innerText = name;
+      document.getElementById('current-patient-code').innerText = code;
+
+      resetForm();
+      loadHistoryData(code);
+  }
+
+  // 4. ĐÓNG CHI TIẾT (Logic HIỆN LIST - ẨN CHI TIẾT)
+  function closeDetail() {
+      document.getElementById('detail-section').classList.add('hidden');
+      document.getElementById('search-section').classList.remove('hidden');
+      resetForm();
+  }
+
+  // 5. TẢI LỊCH SỬ BỆNH ÁN
+  async function loadHistoryData(code) {
+      try {
+          const res = await fetch(`${API_BASE}/history/${code}`);
+          const data = await res.json();
+          renderHistoryTable(data.records);
+      } catch (e) { alert("Lỗi tải lịch sử!"); }
+  }
+
+  function renderHistoryTable(records) {
+      const tbody = document.getElementById('history-list-body');
+      tbody.innerHTML = "";
+      if (!records || records.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="4" class="text-center">Chưa có lịch sử khám.</td></tr>`;
+          return;
+      }
+      records.forEach(r => {
+          const html = `
+              <tr>
+                  <td>${new Date(r.createdAt).toLocaleString('vi-VN')}</td>
+                  <td>${r.diagnosis}</td>
+                  <td>${r.treatment}</td>
+                  <td class="text-center">
+                      <button onclick="editRecord(${r.id}, '${r.diagnosis}', '${r.treatment}')" class="btn btn-warning btn-sm"><i class="fas fa-edit"></i></button>
+                      <button onclick="deleteRecord(${r.id})" class="btn btn-red btn-sm"><i class="fas fa-trash"></i></button>
+                  </td>
+              </tr>
+          `;
+          tbody.innerHTML += html;
+      });
+  }
+
+  // 6. CÁC HÀM THAO TÁC (THÊM, SỬA, XÓA)
+  async function saveRecord() {
+      const id = document.getElementById('recordId').value;
+      const code = document.getElementById('current-patient-code').innerText;
+      const diag = document.getElementById('diagnosis').value;
+      const treat = document.getElementById('treatment').value;
+
+      if (!diag || !treat) { alert("Vui lòng nhập đủ thông tin!"); return; }
+
+      const method = id ? "PUT" : "POST";
+      const payload = id
+          ? { recordId: id, diagnosis: diag, treatment: treat }
+          : { patientCode: code, diagnosis: diag, treatment: treat };
+
+      try {
+          const res = await fetch(API_BASE + "/records", {
+              method: method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+          });
+          if (res.ok) {
+              alert(id ? "Cập nhật thành công!" : "Thêm mới thành công!");
+              resetForm();
+              loadHistoryData(code);
+          } else alert("Lỗi lưu dữ liệu!");
+      } catch (e) { alert("Lỗi kết nối!"); }
+  }
+
+  window.editRecord = function(id, diag, treat) {
+      document.getElementById('recordId').value = id;
+      document.getElementById('diagnosis').value = diag;
+      document.getElementById('treatment').value = treat;
+      document.getElementById('form-title').innerText = "✏️ Sửa hồ sơ #" + id;
+      document.getElementById('btn-save').innerText = "Cập nhật";
+      document.getElementById('btn-cancel-edit').classList.remove('hidden');
+      document.getElementById('form-title').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  window.deleteRecord = async function(id) {
+      if (!confirm("Xóa hồ sơ này?")) return;
+      const code = document.getElementById('current-patient-code').innerText;
+      try {
+          const res = await fetch(`${API_BASE}/records/${id}`, { method: "DELETE" });
+          if (res.ok) loadHistoryData(code); else alert("Lỗi xóa!");
+      } catch (e) { alert("Lỗi kết nối!"); }
+  }
+
+  window.resetForm = function() {
+      document.getElementById('recordId').value = "";
+      document.getElementById('diagnosis').value = "";
+      document.getElementById('treatment').value = "";
+      document.getElementById('form-title').innerText = "➕ Thêm Bệnh án mới";
+      document.getElementById('btn-save').innerText = "Lưu hồ sơ";
+      document.getElementById('btn-cancel-edit').classList.add('hidden');
+  }
+
+  window.syncData = async function() {
+      const btn = document.getElementById('btn-sync');
+      btn.innerHTML = '⏳...'; btn.disabled = true;
+      try {
+          const res = await fetch(API_BASE + "/sync-es", { method: "POST" });
+          if (res.ok) { alert("Đồng bộ thành công!"); searchPatient(); }
+      } catch (e) { alert("Lỗi!"); }
+      finally { btn.innerHTML = '<i class="fas fa-sync"></i> Đồng bộ Dữ liệu'; btn.disabled = false; }
+  }
+</script>
+
+</body>
+</html>
+
+<!--docker-compose up -d &#45;&#45;build.-->

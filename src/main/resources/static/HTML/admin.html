@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>SecureDocs - Quản trị hệ thống</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <style>
+    body { background-color: #f4f6f9; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    .sidebar { height: 100vh; background: #343a40; color: white; padding-top: 20px; position: fixed; width: 250px;}
+    .sidebar h4 { color: #ffc107; font-weight: bold; letter-spacing: 1px; }
+    .sidebar a { color: #adb5bd; display: block; padding: 12px 20px; text-decoration: none; border-bottom: 1px solid #454d55; transition: 0.3s; }
+    .sidebar a:hover, .sidebar a.active { background: #007bff; color: white; padding-left: 25px; }
+    .content { margin-left: 250px; padding: 30px; }
+    .card { border: none; box-shadow: 0 0 15px rgba(0,0,0,0.05); border-radius: 10px; margin-bottom: 25px; }
+    .card-header { background: white; border-bottom: 2px solid #f0f2f5; font-weight: bold; color: #333; }
+
+    /* Style cho trạng thái */
+    .badge-active { background-color: #d1e7dd; color: #0f5132; padding: 8px 12px; border-radius: 20px; }
+    .badge-locked { background-color: #f8d7da; color: #842029; padding: 8px 12px; border-radius: 20px; }
+
+    /* Style cho vùng Key */
+    .key-box { background: #212529; color: #00ff00; font-family: 'Courier New', monospace; padding: 15px; border-radius: 5px; font-size: 1.2rem; letter-spacing: 2px; }
+  </style>
+</head>
+<body>
+
+<div class="sidebar">
+  <h4 class="text-center mb-4"><i class="fas fa-shield-alt"></i> SecureDocs</h4>
+  <a href="#" class="active" onclick="showSection('user-mgmt', this)"><i class="fas fa-users me-2"></i> Quản lý Người dùng</a>
+  <a href="#" onclick="showSection('key-mgmt', this)"><i class="fas fa-key me-2"></i> Master Key & Bảo mật</a>
+  <a href="login.html" class="mt-5 text-danger fw-bold"><i class="fas fa-sign-out-alt me-2"></i> Đăng xuất</a>
+</div>
+
+<div class="content">
+
+  <div id="user-mgmt">
+    <h2 class="mb-4">Quản lý Người dùng & Phân quyền</h2>
+
+    <div class="card p-4">
+      <h5 class="mb-3"><i class="fas fa-user-plus text-primary"></i> Tạo tài khoản mới</h5>
+      <div class="row g-3">
+        <div class="col-md-3">
+          <label class="form-label">Tên đăng nhập</label>
+          <input type="text" id="newUsername" class="form-control" placeholder="Ví dụ: bacsi_hung">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Mật khẩu khởi tạo</label>
+          <input type="text" id="newPassword" class="form-control" value="123456">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Vai trò</label>
+          <select id="newRole" class="form-select">
+            <option value="DOCTOR">Bác sĩ (DOCTOR)</option>
+            <option value="NURSE">Y tá (NURSE)</option>
+            <option value="ADMIN">Quản trị viên (ADMIN)</option>
+          </select>
+        </div>
+        <div class="col-md-3 d-flex align-items-end">
+          <button class="btn btn-primary w-100" onclick="createUser()">
+            <i class="fas fa-save"></i> Lưu tài khoản
+          </button>
+        </div>
+      </div>
+      <small class="text-muted mt-2">* Tài khoản mới sẽ mặc định ở trạng thái "Hoạt động".</small>
+    </div>
+
+    <div class="card p-3">
+      <h5 class="mb-3">Danh sách nhân sự</h5>
+      <table class="table table-hover align-middle">
+        <thead class="table-light">
+        <tr>
+          <th>ID</th>
+          <th>Username</th>
+          <th>Vai trò</th>
+          <th>Trạng thái truy cập</th> <th>Hành động</th>
+        </tr>
+        </thead>
+        <tbody id="userTableBody">
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="key-mgmt" style="display: none;">
+    <h2 class="mb-4">Quản trị Bảo mật (Master Key)</h2>
+
+    <div class="alert alert-danger">
+      <i class="fas fa-exclamation-triangle me-2"></i> <strong>CẢNH BÁO RẤT QUAN TRỌNG:</strong><br>
+      Master Key dùng để mã hóa toàn bộ dữ liệu. Nếu bạn mất Key này, toàn bộ dữ liệu bệnh nhân sẽ <strong>không thể khôi phục</strong>.
+      Hãy sao lưu nó ra giấy hoặc USB và cất giữ cẩn thận.
+    </div>
+
+    <div class="card">
+      <div class="card-header">Thông tin Key hiện tại (AES-256)</div>
+      <div class="card-body text-center">
+        <p class="text-muted mb-2">Nhấn vào biểu tượng con mắt để xem Key</p>
+
+        <div class="d-flex justify-content-center align-items-center mb-4">
+          <div id="keyDisplay" class="key-box me-3">
+            ********************************
+          </div>
+          <button class="btn btn-outline-secondary" onclick="toggleKeyVisibility()">
+            <i class="fas fa-eye" id="eyeIcon"></i>
+          </button>
+        </div>
+
+        <div class="d-flex justify-content-center gap-3">
+          <button class="btn btn-success btn-lg" onclick="downloadKeyBackup()">
+            <i class="fas fa-download me-2"></i> Tải file Backup (.txt)
+          </button>
+          <button class="btn btn-danger btn-lg" onclick="rotateKeyWarning()">
+            <i class="fas fa-sync-alt me-2"></i> Đổi Key mới (Rotate)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mt-4">
+      <div class="card-body">
+        <h5>Hướng dẫn khôi phục sự cố</h5>
+        <ul>
+          <li>Nếu Server bị hỏng: Cài lại Server -> Mở file `application.properties` -> Dán Key đã backup vào dòng `app.security.aes.key`.</li>
+          <li>Không được tự ý đổi Key trong file cấu hình nếu chưa giải mã dữ liệu cũ, nếu không dữ liệu sẽ thành rác.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const API_URL = "http://localhost:8080/admin";
+  let realKey = "";
+  let realIv = "";
+  let isKeyVisible = false;
+
+  // Chuyển tab
+  function showSection(id, element) {
+      document.getElementById('user-mgmt').style.display = 'none';
+      document.getElementById('key-mgmt').style.display = 'none';
+      document.getElementById(id).style.display = 'block';
+
+      // Active menu
+      document.querySelectorAll('.sidebar a').forEach(a => a.classList.remove('active'));
+      if(element) element.classList.add('active');
+
+      // Nếu vào tab key thì load key
+      if(id === 'key-mgmt') loadMasterKey();
+  }
+
+  // --- LOGIC USER ---
+  async function loadUsers() {
+      try {
+          const res = await fetch(`${API_URL}/users`);
+          const users = await res.json();
+          const tbody = document.getElementById('userTableBody');
+          tbody.innerHTML = "";
+
+          users.forEach(u => {
+              const isActive = u.isActive !== false;
+              // Logic hiển thị:
+              const statusHtml = isActive
+                  ? `<span class="badge-active"><i class="fas fa-check-circle"></i> Đang mở</span>`
+                  : `<span class="badge-locked"><i class="fas fa-lock"></i> Đã khóa</span>`;
+
+              const btnAction = isActive
+                  ? `<button class="btn btn-outline-danger btn-sm" onclick="toggleUser(${u.id}, true)" title="Chặn người này"><i class="fas fa-ban"></i> Khóa</button>`
+                  : `<button class="btn btn-outline-success btn-sm" onclick="toggleUser(${u.id}, false)" title="Mở khóa"><i class="fas fa-unlock"></i> Mở</button>`;
+
+              tbody.innerHTML += `
+                  <tr>
+                      <td>${u.id}</td>
+                      <td><strong>${u.username}</strong></td>
+                      <td><span class="badge bg-secondary">${u.role}</span></td>
+                      <td>${statusHtml}</td>
+                      <td>${btnAction}</td>
+                  </tr>
+              `;
+          });
+      } catch (e) { console.error(e); }
+  }
+
+  async function createUser() {
+      const username = document.getElementById('newUsername').value;
+      const password = document.getElementById('newPassword').value;
+      const role = document.getElementById('newRole').value;
+
+      if(!username) return alert("Thiếu tên đăng nhập!");
+
+      const res = await fetch(`${API_URL}/users`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password, role })
+      });
+
+      if(res.ok) {
+          alert("Tạo thành công!");
+          loadUsers();
+          document.getElementById('newUsername').value = "";
+      } else {
+          alert("Lỗi: Tên đăng nhập có thể đã tồn tại.");
+      }
+  }
+
+  async function toggleUser(id, isBlocking) {
+      const action = isBlocking ? "KHÓA" : "MỞ KHÓA";
+      if(!confirm(`Bạn có chắc muốn ${action} tài khoản này không?`)) return;
+
+      await fetch(`${API_URL}/users/${id}/toggle-status`, { method: 'PUT' });
+      loadUsers();
+  }
+
+  // --- LOGIC MASTER KEY ---
+
+  async function loadMasterKey() {
+      try {
+          const res = await fetch(`${API_URL}/master-key`);
+          const data = await res.json();
+          realKey = data.key;
+          realIv = data.iv;
+      } catch(e) {
+          console.error("Lỗi lấy key");
+      }
+  }
+
+  function toggleKeyVisibility() {
+      const display = document.getElementById('keyDisplay');
+      const icon = document.getElementById('eyeIcon');
+
+      isKeyVisible = !isKeyVisible;
+      if(isKeyVisible) {
+          display.innerText = realKey;
+          display.style.color = "#ff4444"; // Màu đỏ để cảnh báo
+          icon.classList.remove('fa-eye');
+          icon.classList.add('fa-eye-slash');
+      } else {
+          display.innerText = "********************************";
+          display.style.color = "#00ff00";
+          icon.classList.remove('fa-eye-slash');
+          icon.classList.add('fa-eye');
+      }
+  }
+
+  function downloadKeyBackup() {
+      if(!realKey) return alert("Chưa tải được Key!");
+
+      const content = `=== SECURE DOCS MASTER KEY BACKUP ===\n\n[WARNING] DO NOT SHARE THIS FILE.\n\nKey (AES-256): ${realKey}\nIV (Initialization Vector): ${realIv}\n\nDate Backup: ${new Date().toLocaleString()}\n`;
+
+      // Tạo file ảo để tải xuống
+      const blob = new Blob([content], { type: "text/plain" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "securedocs_master_key_backup.txt";
+      a.click();
+      URL.revokeObjectURL(url);
+  }
+
+  function rotateKeyWarning() {
+      alert("⚠️ TÍNH NĂNG NÂNG CAO:\n\nViệc đổi Key yêu cầu hệ thống phải giải mã toàn bộ dữ liệu cũ bằng Key cũ, sau đó mã hóa lại bằng Key mới.\n\nHiện tại chức năng này đang bị vô hiệu hóa để tránh làm hỏng dữ liệu trong quá trình thử nghiệm.");
+  }
+
+  // Chạy lần đầu
+  loadUsers();
+</script>
+
+</body>
+</html>

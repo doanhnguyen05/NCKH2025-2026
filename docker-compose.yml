@@ -1,0 +1,47 @@
+services:
+  # 1. Database
+  mysql-db:
+    image: mysql:8.0
+    container_name: securedocs-mysql
+    platform: linux/amd64 # Đảm bảo chạy ổn định trên Mac M1/M2
+    environment:
+      MYSQL_DATABASE: securedocs
+      MYSQL_ROOT_PASSWORD: Doanh2k5 # Phải khớp với application.properties
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+      - mysql_data:/var/lib/mysql
+
+  # 2. Search Engine
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.12.2
+    container_name: securedocs-es
+    platform: linux/arm64/v8 # Tối ưu cho chip Apple Silicon
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+
+  # 3. Backend Java
+  backend:
+    build: .
+    container_name: securedocs-app
+    ports:
+      - "8080:8080"
+    depends_on:
+      - mysql-db
+      - elasticsearch
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-db:3306/securedocs?useSSL=false&allowPublicKeyRetrieval=true
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=Doanh2k5
+      - SPRING_ELASTICSEARCH_URIS=http://elasticsearch:9200
+
+volumes:
+  mysql_data:
+  es_data:
